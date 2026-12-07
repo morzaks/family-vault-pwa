@@ -83,6 +83,7 @@ async function getPrfKey(
     },
   })
   if (!(credential instanceof PublicKeyCredential)) return null
+  if (toBase64(new Uint8Array(credential.rawId)) !== credentialId) return null
   const output = credential.getClientExtensionResults().prf?.results?.first
   if (!output) return null
   return crypto.subtle.importKey('raw', output, 'AES-GCM', false, [
@@ -111,6 +112,7 @@ export async function registerBiometric(
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
+        residentKey: 'required',
         userVerification: 'required',
       },
       timeout: 60_000,
@@ -119,6 +121,7 @@ export async function registerBiometric(
     },
   })
   if (!(credential instanceof PublicKeyCredential)) return null
+  if (!credential.getClientExtensionResults().prf?.enabled) return null
 
   const id = toBase64(new Uint8Array(credential.rawId))
   const key = await getPrfKey(id, salt)

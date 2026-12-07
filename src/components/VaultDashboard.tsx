@@ -109,6 +109,7 @@ export function VaultDashboard() {
           <span className="account-pill"><span className="online-dot" /> {user?.email}</span>
           <button className="topbar-button desktop-only" onClick={() => setShowDevices(true)}><Fingerprint size={16} /><span>Security</span></button>
           <button className="topbar-button desktop-only" onClick={() => void signOutUser()}><LogOut size={16} /><span>Sign out</span></button>
+          <button className="topbar-button mobile-security-button" onClick={() => setShowDevices(true)} aria-label="Devices & security"><Fingerprint size={18} /></button>
           <button className="lock-now" onClick={lock}><LockKeyhole size={15} /><span>Lock now</span></button>
         </div>
       </header>

@@ -644,7 +644,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const { registerBiometric } = await import('../crypto/webauthn')
       const credentialId = await registerBiometric(dek, label)
       if (!credentialId) {
-        throw new Error('This authenticator cannot securely protect a biometric key in this browser. Use the shared PIN or master password instead.')
+        throw new Error('This passkey did not provide the WebAuthn PRF secret required to protect the vault key. Use the shared PIN or master password instead.')
       }
       await setDoc(
         doc(userDevicesRef(user.uid), deviceDocumentId(credentialId)),
