@@ -223,10 +223,11 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setBusy(true)
       setError(null)
       try {
+        const normalizedEmail = email.trim()
         if (createAccount) {
-          await createUserWithEmailAndPassword(auth, email, password)
+          await createUserWithEmailAndPassword(auth, normalizedEmail, password)
         } else {
-          await signInWithEmailAndPassword(auth, email, password)
+          await signInWithEmailAndPassword(auth, normalizedEmail, password)
         }
       } catch (authError) {
         const message =

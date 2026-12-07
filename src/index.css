@@ -123,6 +123,12 @@ a { color: inherit; text-decoration: none; }
 .stack-form input:focus, .form-field input:focus, .form-field select:focus, .form-field textarea:focus, .inline-form input:focus { border-color: #38bdf8; box-shadow: 0 0 0 3px #0c4a6e55; }
 .stack-form input::placeholder, .form-field input::placeholder, .inline-form input::placeholder { color: #52525b; }
 .stack-form small, .form-field small { color: #71717a; font-size: 10px; font-weight: 400; line-height: 1.5; }
+.password-input { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.password-input .password-input-control { width: 100%; padding-right: 41px; }
+.password-toggle { position: absolute; right: 5px; width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; color: #71717a; background: transparent; transition: color .15s ease, background .15s ease; }
+.password-toggle:hover { color: #e4e4e7; background: #27272a; }
+.password-toggle:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+.input-with-button .password-input { flex: 1; width: auto; }
 .wide { width: 100%; min-height: 42px; margin-top: 3px; }
 .text-button { color: #a1a1aa; padding: 6px; border: 0; background: none; font-size: 11px; }
 .text-button:hover { color: #f4f4f5; }

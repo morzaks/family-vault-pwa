@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Fingerprint, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useVault } from '../context/useVault'
+import { PasswordInput } from './PasswordInput'
 
 function SetupGuide() {
   return (
@@ -151,7 +152,7 @@ export function LockScreen() {
         <p className="muted">Your passwords, identity, and important documents—together and encrypted.</p>
         <form className="stack-form" onSubmit={handleLogin}>
           <label>Email address<input autoComplete="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label>Account password<input autoComplete={creatingAccount ? 'new-password' : 'current-password'} type="password" value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
+          <label>Account password<PasswordInput label="account password" autoComplete={creatingAccount ? 'new-password' : 'current-password'} value={accountPassword} onChange={(event) => setAccountPassword(event.target.value)} required /></label>
           {(localError || error) && <p className="form-error">{localError || error}</p>}
           <button className="primary-button wide" disabled={busy}>{busy ? 'Please wait…' : creatingAccount ? 'Create family account' : 'Sign in securely'}</button>
         </form>
@@ -171,8 +172,8 @@ export function LockScreen() {
         <h1>Create your vault keys</h1>
         <p className="muted">Choose a unique master password and a six-digit family PIN. These keys are never sent to Firebase.</p>
         <form className="stack-form" onSubmit={handleCreateVault}>
-          <label>Master password<input autoComplete="new-password" type="password" minLength={12} value={masterPassword} onChange={(event) => setMasterPassword(event.target.value)} required /><small>At least 12 characters. There is no password reset.</small></label>
-          <label>Confirm master password<input autoComplete="new-password" type="password" value={confirmMasterPassword} onChange={(event) => setConfirmMasterPassword(event.target.value)} required /></label>
+          <label>Master password<PasswordInput label="master password" autoComplete="new-password" minLength={12} value={masterPassword} onChange={(event) => setMasterPassword(event.target.value)} required /><small>At least 12 characters. There is no password reset.</small></label>
+          <label>Confirm master password<PasswordInput label="password confirmation" autoComplete="new-password" value={confirmMasterPassword} onChange={(event) => setConfirmMasterPassword(event.target.value)} required /></label>
           <label>Shared 6-digit PIN<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={sharedPin} onChange={(event) => setSharedPin(event.target.value.replace(/\D/g, '').slice(0, 6))} required /><small>Used for convenient unlock on your trusted devices.</small></label>
           {(localError || error) && <p className="form-error">{localError || error}</p>}
           <button className="primary-button wide" disabled={busy}>{busy ? 'Encrypting vault…' : 'Create encrypted vault'}</button>
@@ -216,7 +217,7 @@ export function LockScreen() {
         </>
       ) : (
         <form className="stack-form" onSubmit={handleMasterUnlock}>
-          <label>Master password<input autoComplete="current-password" type="password" autoFocus value={masterPassword} onChange={(event) => setMasterPassword(event.target.value)} required /></label>
+          <label>Master password<PasswordInput label="master password" autoComplete="current-password" autoFocus value={masterPassword} onChange={(event) => setMasterPassword(event.target.value)} required /></label>
           <button className="primary-button wide" disabled={busy}>{busy ? 'Unlocking…' : 'Unlock with master password'}</button>
         </form>
       )}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Fingerprint, Laptop, ShieldCheck, Smartphone, Trash2, X } from 'lucide-react'
 import { useVault } from '../context/useVault'
+import { PasswordInput } from './PasswordInput'
 
 interface DeviceManagerProps {
   onClose: () => void
@@ -96,7 +97,7 @@ export function DeviceManager({ onClose }: DeviceManagerProps) {
         <hr className="divider" />
         <h3 className="section-title"><ShieldCheck size={17} /> Rotate shared PIN</h3>
         <div className="stack-form compact-form">
-          <label>Confirm master password<input type="password" autoComplete="current-password" value={master} onChange={(event) => setMaster(event.target.value)} /></label>
+          <label>Confirm master password<PasswordInput label="master password" autoComplete="current-password" value={master} onChange={(event) => setMaster(event.target.value)} /></label>
           <label>New six-digit PIN<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
           <button className="secondary-button" disabled={busy || master.length === 0 || newPin.length !== 6} onClick={() => void changePin()}>Update shared PIN</button>
         </div>

@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
 import { FilePlus2, KeyRound, Plus, Trash2, X } from 'lucide-react'
 import type { ItemCategory, ItemOwner, SecurityQuestion, VaultItem } from '../types'
+import { PasswordInput } from './PasswordInput'
 
 interface ItemFormModalProps {
   item?: VaultItem
@@ -87,17 +88,14 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
     options: { placeholder?: string; autoComplete?: string } = {},
   ): ReactNode {
     const value = draft[key]
+    const onChange = (event: ChangeEvent<HTMLInputElement>) => setField(key, event.target.value)
+    const input = type === 'password'
+      ? <PasswordInput label={label.toLowerCase()} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} onChange={onChange} />
+      : <input type={type} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} onChange={onChange} />
     return (
       <label className="form-field" key={key}>
         {label}
-        <input
-          type={type}
-          required={key === 'title'}
-          value={typeof value === 'string' ? value : ''}
-          placeholder={options.placeholder}
-          autoComplete={options.autoComplete}
-          onChange={(event) => setField(key, event.target.value)}
-        />
+        {input}
       </label>
     )
   }
@@ -147,7 +145,7 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
             <>
               {field('Website URL', 'website', 'url', { placeholder: 'https://example.com' })}
               <div className="form-grid">{field('Email', 'email', 'email', { autoComplete: 'email' })}{field('Username', 'username', 'text', { autoComplete: 'username' })}</div>
-              <label className="form-field">Password<div className="input-with-button"><input type="text" autoComplete="new-password" value={draft.password ?? ''} onChange={(event) => setField('password', event.target.value)} /><button type="button" className="small-button" onClick={() => setField('password', randomPassword())}><KeyRound size={14} /> Generate</button></div></label>
+              <label className="form-field">Password<div className="input-with-button"><PasswordInput label="item password" autoComplete="new-password" value={draft.password ?? ''} onChange={(event) => setField('password', event.target.value)} /><button type="button" className="small-button" onClick={() => setField('password', randomPassword())}><KeyRound size={14} /> Generate</button></div></label>
               <div className="subsection-title">Security questions <button type="button" className="small-button" onClick={addQuestion}><Plus size={14} /> Add Q&A</button></div>
               {(draft.questions ?? []).map((question, index) => <div className="question-row" key={index}><input aria-label="Security question" placeholder="Question" value={question.question} onChange={(event) => editQuestion(index, 'question', event.target.value)} /><input aria-label="Security answer" placeholder="Answer" value={question.answer} onChange={(event) => editQuestion(index, 'answer', event.target.value)} /><button type="button" className="icon-button danger-icon" aria-label="Remove question" onClick={() => setField('questions', (draft.questions ?? []).filter((_, current) => current !== index))}><Trash2 size={15} /></button></div>)}
             </>
