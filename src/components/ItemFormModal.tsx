@@ -30,6 +30,18 @@ function randomPassword(length = 20): string {
   return result
 }
 
+function getPasswordStrength(password: string): 'weak' | 'fair' | 'strong' {
+  const characterClasses = [
+    /[a-z]/.test(password),
+    /[A-Z]/.test(password),
+    /\d/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ].filter(Boolean).length
+  if (password.length < 8 || characterClasses <= 1) return 'weak'
+  if (password.length >= 12 && characterClasses >= 3) return 'strong'
+  return 'fair'
+}
+
 function toJpeg(file: File): Promise<File> {
   return new Promise((resolve, reject) => {
     const image = new Image()
@@ -76,6 +88,7 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
   const [changeNote, setChangeNote] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const passwordStrength = draft.password ? getPasswordStrength(draft.password) : null
 
   function setField<Key extends keyof VaultItem>(key: Key, value: VaultItem[Key]) {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -146,6 +159,7 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
               {field('Website URL', 'website', 'url', { placeholder: 'https://example.com' })}
               <div className="form-grid">{field('Email', 'email', 'email', { autoComplete: 'email' })}{field('Username', 'username', 'text', { autoComplete: 'username' })}</div>
               <label className="form-field">Password<div className="input-with-button"><PasswordInput label="item password" autoComplete="new-password" value={draft.password ?? ''} onChange={(event) => setField('password', event.target.value)} /><button type="button" className="small-button" onClick={() => setField('password', randomPassword())}><KeyRound size={14} /> Generate</button></div></label>
+              {passwordStrength && <div className={`password-strength strength-${passwordStrength}`} aria-live="polite"><span className="password-strength-track"><span /></span><small>{passwordStrength[0].toUpperCase() + passwordStrength.slice(1)}</small></div>}
               <div className="subsection-title">Security questions <button type="button" className="small-button" onClick={addQuestion}><Plus size={14} /> Add Q&A</button></div>
               {(draft.questions ?? []).map((question, index) => <div className="question-row" key={index}><input aria-label="Security question" placeholder="Question" value={question.question} onChange={(event) => editQuestion(index, 'question', event.target.value)} /><input aria-label="Security answer" placeholder="Answer" value={question.answer} onChange={(event) => editQuestion(index, 'answer', event.target.value)} /><button type="button" className="icon-button danger-icon" aria-label="Remove question" onClick={() => setField('questions', (draft.questions ?? []).filter((_, current) => current !== index))}><Trash2 size={15} /></button></div>)}
             </>

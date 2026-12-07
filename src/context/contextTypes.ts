@@ -21,7 +21,7 @@ export interface VaultContextValue {
   signIn: (email: string, password: string, createAccount: boolean) => Promise<void>
   signOutUser: () => Promise<void>
   createVault: (masterPassword: string, pin: string) => Promise<void>
-  unlockWithPin: (pin: string) => Promise<void>
+  unlockWithPin: (pin: string) => Promise<boolean>
   unlockWithMasterPassword: (password: string) => Promise<void>
   unlockWithBiometric: () => Promise<boolean>
   lock: () => void
@@ -29,6 +29,7 @@ export interface VaultContextValue {
   removeItem: (id: string) => Promise<void>
   getHistory: (id: string) => Promise<HistoryEntry[]>
   downloadAttachment: (itemId: string, attachmentId: string) => Promise<Blob>
+  exportEncryptedBackup: () => Promise<Blob>
   rotatePin: (masterPassword: string, newPin: string) => Promise<void>
   registerDeviceBiometric: (label: string) => Promise<void>
   listDevices: () => Promise<Array<{ id: string; label: string; createdAt: number; local: boolean }>>

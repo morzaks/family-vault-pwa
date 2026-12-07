@@ -287,12 +287,13 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   )
 
   const unlockWithPin = useCallback(
-    async (pin: string) => {
+    async (pin: string): Promise<boolean> => {
       const record = vaultRecord.current
       if (!user || !record) throw new Error('Vault encryption settings are unavailable.')
       const generation = sessionGeneration.current
       if (!/^\d{6}$/.test(pin)) throw new Error('Enter your 6-digit shared PIN.')
       setBusy(true)
+      setError(null)
       let key: CryptoKey
       try {
         const wrappingKey = await deriveWrappingKey(pin, fromBase64(record.pinSalt))
@@ -308,7 +309,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
           }
           setError(remaining === 0 ? 'Too many incorrect PIN attempts. Unlock with the master password.' : 'Incorrect PIN.')
           setBusy(false)
-          return
+          return false
         }
         setBusy(false)
         setError(unlockError instanceof Error ? unlockError.message : 'Unable to verify the PIN.')
@@ -316,6 +317,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       }
       try {
         await unlock(key, user, generation)
+        return true
       } finally {
         setBusy(false)
       }
@@ -558,6 +560,52 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [user, dek, items],
   )
 
+  const exportEncryptedBackup = useCallback(async (): Promise<Blob> => {
+    if (!user) throw new Error('Sign in before exporting an encrypted backup.')
+    const [vaultSnapshot, itemSnapshot] = await Promise.all([
+      getDoc(userVaultRef(user.uid)),
+      getDocs(userItemsRef(user.uid)),
+    ])
+    if (!vaultSnapshot.exists()) throw new Error('No encrypted vault is available to export.')
+    const storedVault = vaultSnapshot.data() as VaultRecord
+
+    const items = await Promise.all(itemSnapshot.docs.map(async (itemDoc) => {
+      const itemId = itemDoc.id
+      const [attachmentSnapshot, historySnapshot] = await Promise.all([
+        getDocs(collection(userItemsRef(user.uid), itemId, 'attachments')),
+        getDocs(collection(userItemsRef(user.uid), itemId, 'history')),
+      ])
+      const attachments = await Promise.all(attachmentSnapshot.docs.map(async (attachmentDoc) => {
+        const chunks = await getDocs(
+          collection(userItemsRef(user.uid), itemId, 'attachments', attachmentDoc.id, 'chunks'),
+        )
+        return {
+          id: attachmentDoc.id,
+          data: attachmentDoc.data(),
+          chunks: chunks.docs.map((chunk) => ({ id: chunk.id, data: chunk.data() })),
+        }
+      }))
+      return {
+        id: itemId,
+        data: itemDoc.data(),
+        attachments,
+        history: historySnapshot.docs.map((entry) => ({ id: entry.id, data: entry.data() })),
+      }
+    }))
+
+    const backup = {
+      format: 'family-vault-encrypted-backup',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      vault: {
+        masterSalt: storedVault.masterSalt,
+        masterWrappedDek: storedVault.masterWrappedDek,
+      },
+      items: items.sort((left, right) => left.id.localeCompare(right.id)),
+    }
+    return new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+  }, [user])
+
   const rotatePin = useCallback(
     async (masterPassword: string, newPin: string) => {
       if (!user || !dek || !vaultRecord.current) {
@@ -596,7 +644,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       const { registerBiometric } = await import('../crypto/webauthn')
       const credentialId = await registerBiometric(dek, label)
       if (!credentialId) {
-        throw new Error('This device or browser does not support WebAuthn PRF biometrics.')
+        throw new Error('This authenticator cannot securely protect a biometric key in this browser. Use the shared PIN or master password instead.')
       }
       await setDoc(
         doc(userDevicesRef(user.uid), deviceDocumentId(credentialId)),
@@ -666,6 +714,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       removeItem,
       getHistory,
       downloadAttachment,
+      exportEncryptedBackup,
       rotatePin,
       registerDeviceBiometric,
       listDevices,
@@ -690,6 +739,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       removeItem,
       getHistory,
       downloadAttachment,
+      exportEncryptedBackup,
       rotatePin,
       registerDeviceBiometric,
       listDevices,

@@ -61,6 +61,11 @@ function supportsPlatformAuthenticator(): boolean {
   )
 }
 
+export async function isPlatformAuthenticatorAvailable(): Promise<boolean> {
+  if (!supportsPlatformAuthenticator()) return false
+  return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+}
+
 async function getPrfKey(
   credentialId: string,
   salt: Uint8Array<ArrayBuffer>,
@@ -90,10 +95,7 @@ export async function registerBiometric(
   dek: CryptoKey,
   label: string,
 ): Promise<string | null> {
-  if (!supportsPlatformAuthenticator()) return null
-  const available =
-    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
-  if (!available) return null
+  if (!(await isPlatformAuthenticatorAvailable())) return null
 
   const userId = randomBytes(32)
   const salt = randomBytes(32)

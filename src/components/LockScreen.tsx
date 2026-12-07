@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Fingerprint, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useVault } from '../context/useVault'
 import { PasswordInput } from './PasswordInput'
@@ -44,7 +44,11 @@ export function LockScreen() {
   const [confirmMasterPassword, setConfirmMasterPassword] = useState('')
   const [sharedPin, setSharedPin] = useState('')
   const [pin, setPin] = useState('')
+  const [pinFeedback, setPinFeedback] = useState('')
+  const [pinShakeKey, setPinShakeKey] = useState(0)
   const [useMaster, setUseMaster] = useState(false)
+  const pinAttemptInFlight = useRef(false)
+  const pinValue = useRef('')
   const isMobile =
     /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -55,8 +59,12 @@ export function LockScreen() {
   useEffect(() => {
     if (status !== 'locked' || !isMobile) return
     let active = true
-    void import('../crypto/webauthn').then(({ getRegisteredDevices }) => getRegisteredDevices()).then(async (devices) => {
-      if (!active || devices.length === 0) return
+    void import('../crypto/webauthn').then(async ({ getRegisteredDevices, isPlatformAuthenticatorAvailable }) => {
+      const [available, devices] = await Promise.all([
+        isPlatformAuthenticatorAvailable(),
+        getRegisteredDevices(),
+      ])
+      if (!active || !available || devices.length === 0) return
       setBiometricAvailable(true)
       try {
         await unlockWithBiometric()
@@ -64,34 +72,59 @@ export function LockScreen() {
         if (active) setMessage('Biometric unlock was not completed. Use your PIN or master password.')
       }
     }).catch((failure: unknown) => {
-      if (active) setLocalError(failure instanceof Error ? failure.message : 'Unable to read this device.')
+      if (active) setLocalError(failure instanceof Error ? failure.message : 'Unable to check this device.')
     })
     return () => { active = false }
   }, [status, isMobile, unlockWithBiometric])
 
+  const handlePinUnlock = useCallback(async (candidate: string) => {
+    if (candidate.length !== 6 || busy || pinAttemptInFlight.current) return
+    pinAttemptInFlight.current = true
+    setLocalError('')
+    setPinFeedback('')
+    try {
+      const unlocked = await unlockWithPin(candidate)
+      pinValue.current = ''
+      setPin('')
+      if (!unlocked) {
+        setPinShakeKey((current) => current + 1)
+        if (pinAttemptsRemaining > 1) setPinFeedback('Incorrect PIN. Try again.')
+      }
+    } catch (failure) {
+      setLocalError(failure instanceof Error ? failure.message : 'Unable to unlock the vault.')
+      pinValue.current = ''
+      setPin('')
+    } finally {
+      pinAttemptInFlight.current = false
+    }
+  }, [busy, pinAttemptsRemaining, unlockWithPin])
+
+  const setPinValue = useCallback((value: string) => {
+    pinValue.current = value
+    setPin(value)
+    if (value.length === 6) void handlePinUnlock(value)
+  }, [handlePinUnlock])
+
   useEffect(() => {
     if (status !== 'locked' || useMaster || masterPasswordRequired) return
     const handleKey = (event: KeyboardEvent) => {
+      if (busy) return
       if (/^\d$/.test(event.key)) {
         event.preventDefault()
-        setPin((current) => current.length < 6 ? `${current}${event.key}` : current)
+        if (pinValue.current.length < 6) setPinValue(`${pinValue.current}${event.key}`)
       } else if (event.key === 'Backspace') {
-        setPin((current) => current.slice(0, -1))
+        setPinValue(pinValue.current.slice(0, -1))
       }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [status, useMaster, masterPasswordRequired])
+  }, [status, useMaster, masterPasswordRequired, busy, setPinValue])
 
-  async function handlePinUnlock() {
-    setLocalError('')
-    try {
-      await unlockWithPin(pin)
-      setPin('')
-    } catch (failure) {
-      setLocalError(failure instanceof Error ? failure.message : 'Unable to unlock the vault.')
-    }
-  }
+  useEffect(() => {
+    if (!pinFeedback) return
+    const timeout = window.setTimeout(() => setPinFeedback(''), 1800)
+    return () => window.clearTimeout(timeout)
+  }, [pinFeedback])
 
   async function handleBiometricUnlock() {
     setLocalError('')
@@ -196,7 +229,7 @@ export function LockScreen() {
       )}
       {!useMaster && !masterPasswordRequired ? (
         <>
-          <div className="pin-dots" aria-label={`${pin.length} of 6 digits entered`}>
+          <div key={pinShakeKey} className={`pin-dots${pinShakeKey ? ' pin-shake' : ''}`} aria-label={`${pin.length} of 6 digits entered`}>
             {Array.from({ length: 6 }, (_, index) => <span className={index < pin.length ? 'filled' : ''} key={index} />)}
           </div>
           <div className="pin-pad">
@@ -206,13 +239,14 @@ export function LockScreen() {
                 key={key}
                 aria-label={key === 'delete' ? 'Delete digit' : key === 'clear' ? 'Clear PIN' : `Digit ${key}`}
                 className={key === 'clear' || key === 'delete' ? 'pin-action' : ''}
-                onClick={() => key === 'clear' ? setPin('') : key === 'delete' ? setPin((current) => current.slice(0, -1)) : setPin((current) => current.length < 6 ? current + key : current)}
+                disabled={busy}
+                onClick={() => key === 'clear' ? setPinValue('') : key === 'delete' ? setPinValue(pinValue.current.slice(0, -1)) : pinValue.current.length < 6 ? setPinValue(pinValue.current + key) : undefined}
               >
                 {key === 'delete' ? '⌫' : key === 'clear' ? 'Clear' : key}
               </button>
             ))}
           </div>
-          <button className="primary-button wide" onClick={() => void handlePinUnlock()} disabled={busy || pin.length !== 6}>{busy ? 'Unlocking…' : 'Unlock with PIN'}</button>
+          {pinFeedback && <p className="form-error pin-feedback" role="alert">{pinFeedback}</p>}
           <p className="fine-print">{pinAttemptsRemaining} attempts remaining{pinAttemptsRemaining < 5 ? ' · master password required after five failed attempts' : ''}</p>
         </>
       ) : (
@@ -224,7 +258,7 @@ export function LockScreen() {
       {masterPasswordRequired && <p className="notice">PIN attempts are exhausted. The master password is required for this session.</p>}
       {!masterPasswordRequired && <button className="text-button" onClick={() => { setUseMaster((current) => !current); setLocalError('') }}>{useMaster ? 'Use shared PIN' : 'Use master password instead'}</button>}
       {message && <p className="notice">{message}</p>}
-      {(localError || error) && <p className="form-error">{localError || error}</p>}
+      {(localError || (error && error !== 'Incorrect PIN.')) && <p className="form-error">{localError || error}</p>}
       <button className="text-button" onClick={() => void signOutUser()}>Sign out</button>
     </main>
   )
