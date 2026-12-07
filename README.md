@@ -13,9 +13,17 @@ Family Vault is a mobile-first installable web app for Salman and Ruth to manage
 - Device labels and public credential identifiers are indexed in Firestore for the security view; biometric key material stays on the device. Removing an index blocks biometric unlock through this app on the removed device once it reconnects.
 - **Security → Export Encrypted Backup** downloads a versioned JSON file with vault ciphertext, encrypted item history, and attachment chunks. It includes the master-password-wrapped data key but deliberately excludes the six-digit-PIN wrapper to prevent offline PIN guessing. Keep the master password with the backup; importing backups is not currently supported in the app.
 - Passwords, PINs, and IDs copied from item details are cleared from the clipboard after 30 seconds when clipboard read access is available.
+- Optional Base32 TOTP secrets are encrypted as part of login items; six-digit RFC 6238 codes are generated locally with a 30-second period.
 - The service worker caches the app shell only. Vault operations require a Firebase network connection; sensitive vault records are not placed in a service-worker cache.
 
 There is no password-reset or recovery mechanism. Keep the master password safe and maintain access to the family Firebase account. Losing both the master password and shared PIN means the encrypted vault cannot be recovered.
+
+## Vault conveniences
+
+- Choose a dark, light, or system-matched theme; the preference is stored on the current device.
+- Favorite items appear in a pinned section and stay encrypted with the rest of each item.
+- Login passwords and finance PINs older than 90 days show a rotation reminder. Updating them saves the previous encrypted item version to history.
+- Login details can display and copy a live TOTP code when a Base32 secret is saved.
 
 ## Local setup
 

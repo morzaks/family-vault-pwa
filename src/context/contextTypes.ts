@@ -26,6 +26,7 @@ export interface VaultContextValue {
   unlockWithBiometric: () => Promise<boolean>
   lock: () => void
   saveItem: (item: VaultItem, files?: File[], changeNote?: string) => Promise<void>
+  setFavorite: (id: string, isFavorite: boolean) => Promise<VaultItem>
   removeItem: (id: string) => Promise<void>
   getHistory: (id: string) => Promise<HistoryEntry[]>
   downloadAttachment: (itemId: string, attachmentId: string) => Promise<Blob>

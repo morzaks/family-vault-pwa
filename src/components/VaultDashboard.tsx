@@ -6,12 +6,17 @@ import {
   KeyRound,
   LockKeyhole,
   LogOut,
+  Moon,
+  Monitor,
   Plus,
   Search,
   Shield,
   ShieldCheck,
+  Star,
+  Sun,
   UserRound,
 } from 'lucide-react'
+import { useTheme } from '../context/useTheme'
 import { useVault } from '../context/useVault'
 import type { ItemCategory, ItemOwner, VaultItem } from '../types'
 import { DeviceManager } from './DeviceManager'
@@ -41,11 +46,13 @@ const categoryIcon: Record<ItemCategory, typeof KeyRound> = {
 }
 
 export function VaultDashboard() {
-  const { user, items, saveItem, removeItem, lock, signOutUser, busy } = useVault()
+  const { user, items, saveItem, setFavorite, removeItem, lock, signOutUser, busy } = useVault()
+  const { theme, setTheme } = useTheme()
   const [owner, setOwner] = useState<ItemOwner | 'all'>('all')
   const [category, setCategory] = useState<ItemCategory | 'all'>('all')
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState<VaultItem | null>(null)
+  const [focusField, setFocusField] = useState<'password' | 'pin' | undefined>()
   const [showForm, setShowForm] = useState(false)
   const [selected, setSelected] = useState<VaultItem | null>(null)
   const [showDevices, setShowDevices] = useState(false)
@@ -58,7 +65,7 @@ export function VaultDashboard() {
       .filter((item) => owner === 'all' || item.owner === owner)
       .filter((item) => category === 'all' || item.category === category)
       .filter((item) => !needle || JSON.stringify(item).toLocaleLowerCase().includes(needle))
-      .sort((left, right) => left.title.localeCompare(right.title))
+      .sort((left, right) => Number(Boolean(right.isFavorite)) - Number(Boolean(left.isFavorite)) || left.title.localeCompare(right.title))
   }, [items, owner, category, search])
 
   useEffect(() => {
@@ -78,16 +85,28 @@ export function VaultDashboard() {
       await saveItem(item, files, changeNote)
       setShowForm(false)
       setEditing(null)
+      setFocusField(undefined)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Unable to save this item.')
       throw failure
     }
   }
 
-  function editItem(item: VaultItem) {
+  function editItem(item: VaultItem, field?: 'password' | 'pin') {
     setSelected(null)
     setEditing(item)
+    setFocusField(field)
     setShowForm(true)
+  }
+
+  async function toggleFavorite(item: VaultItem) {
+    setError('')
+    try {
+      const updatedItem = await setFavorite(item.id, !item.isFavorite)
+      setSelected((current) => current?.id === item.id ? updatedItem : current)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Unable to update this favorite.')
+    }
   }
 
   async function deleteItem(item: VaultItem) {
@@ -101,12 +120,63 @@ export function VaultDashboard() {
     }
   }
 
+  function renderItemCard(item: VaultItem) {
+    const Icon = categoryIcon[item.category]
+    return (
+      <article className={`vault-item-card${item.isFavorite ? ' is-favorite' : ''}`} key={item.id}>
+        <button className="item-card-open" onClick={() => setSelected(item)}>
+          <div className={`item-icon item-icon-${item.category}`}><Icon size={18} /></div>
+          <div className="item-card-copy">
+            <div className="item-title-row"><strong>{item.title}</strong><ArrowUpRight size={15} /></div>
+            <small>{categoryFilters.find((filter) => filter.value === item.category)?.label}{item.username || item.email ? ` · ${item.username || item.email}` : ''}</small>
+            <div className="item-badges">
+              <span className={`owner-badge owner-${item.owner}`}>{item.owner === 'shared' ? 'Shared' : item.owner[0].toUpperCase() + item.owner.slice(1)}</span>
+              {(item.attachments?.length ?? 0) > 0 && <span className="attachment-count"><FileKey2 size={12} /> {item.attachments?.length}</span>}
+            </div>
+          </div>
+        </button>
+        <button
+          type="button"
+          className={`favorite-toggle${item.isFavorite ? ' is-favorite' : ''}`}
+          aria-label={item.isFavorite ? `Unpin ${item.title}` : `Pin ${item.title}`}
+          aria-pressed={Boolean(item.isFavorite)}
+          disabled={busy}
+          onClick={() => void toggleFavorite(item)}
+        >
+          <Star size={17} fill={item.isFavorite ? 'currentColor' : 'none'} />
+        </button>
+      </article>
+    )
+  }
+
+  const pinnedItems = filteredItems.filter((item) => item.isFavorite)
+  const unpinnedItems = filteredItems.filter((item) => !item.isFavorite)
+
   return (
     <div className="vault-shell">
       <header className="topbar">
         <a href="/" className="brand-lockup" aria-label="Family Vault home"><span className="brand-mark small-mark"><ShieldCheck size={19} /></span><span>family<span className="brand-light">vault</span><small>Private by design</small></span></a>
         <div className="topbar-actions">
           <span className="account-pill"><span className="online-dot" /> {user?.email}</span>
+          <div className="theme-switcher" role="group" aria-label="Theme preference">
+            {([
+              ['dark', 'Dark', Moon],
+              ['light', 'Light', Sun],
+              ['system', 'System', Monitor],
+            ] as const).map(([value, label, Icon]) => (
+              <button
+                type="button"
+                key={value}
+                className={theme === value ? 'active' : ''}
+                aria-label={`${label} theme`}
+                aria-pressed={theme === value}
+                title={`${label} theme`}
+                onClick={() => setTheme(value)}
+              >
+                <Icon size={15} />
+              </button>
+            ))}
+          </div>
           <button className="topbar-button desktop-only" onClick={() => setShowDevices(true)}><Fingerprint size={16} /><span>Security</span></button>
           <button className="topbar-button desktop-only" onClick={() => void signOutUser()}><LogOut size={16} /><span>Sign out</span></button>
           <button className="topbar-button mobile-security-button" onClick={() => setShowDevices(true)} aria-label="Devices & security"><Fingerprint size={18} /></button>
@@ -143,20 +213,17 @@ export function VaultDashboard() {
           {filteredItems.length === 0 ? (
             <div className="empty-vault"><span className="empty-icon"><FileKey2 size={26} /></span><h3>{items.length ? 'No matching items' : 'Your vault is ready'}</h3><p>{items.length ? 'Try another owner, category, or search.' : 'Add a login, important ID, or secure note to get started.'}</p>{!items.length && <button className="secondary-button" onClick={() => setShowForm(true)}><Plus size={16} /> Add your first item</button>}</div>
           ) : (
-            <div className="item-grid">{filteredItems.map((item) => {
-              const Icon = categoryIcon[item.category]
-              return <button className="vault-item-card" key={item.id} onClick={() => setSelected(item)}>
-                <div className={`item-icon item-icon-${item.category}`}><Icon size={18} /></div>
-                <div className="item-card-copy"><div className="item-title-row"><strong>{item.title}</strong><ArrowUpRight size={15} /></div><small>{categoryFilters.find((filter) => filter.value === item.category)?.label}{item.username || item.email ? ` · ${item.username || item.email}` : ''}</small><div className="item-badges"><span className={`owner-badge owner-${item.owner}`}>{item.owner === 'shared' ? 'Shared' : item.owner[0].toUpperCase() + item.owner.slice(1)}</span>{(item.attachments?.length ?? 0) > 0 && <span className="attachment-count"><FileKey2 size={12} /> {item.attachments?.length}</span>}</div></div>
-              </button>
-            })}</div>
+            <div className="item-sections">
+              {pinnedItems.length > 0 && <section className="item-section"><h3>Pinned <span>{pinnedItems.length}</span></h3><div className="item-grid">{pinnedItems.map(renderItemCard)}</div></section>}
+              {unpinnedItems.length > 0 && <section className="item-section"><h3>All Items <span>{unpinnedItems.length}</span></h3><div className="item-grid">{unpinnedItems.map(renderItemCard)}</div></section>}
+            </div>
           )}
         </section>
         <footer className="dashboard-footer"><span><ShieldCheck size={14} /> Your vault is encrypted before it syncs.</span><button onClick={() => setShowDevices(true)}>Devices & security <ArrowUpRight size={13} /></button></footer>
       </main>
 
-      {showForm && <ItemFormModal item={editing ?? undefined} onClose={() => { setShowForm(false); setEditing(null) }} onSave={save} />}
-      {selected && <ItemDetail item={selected} onClose={() => setSelected(null)} onEdit={() => editItem(selected)} onDelete={() => void deleteItem(selected)} />}
+      {showForm && <ItemFormModal item={editing ?? undefined} focusField={focusField} onClose={() => { setShowForm(false); setEditing(null); setFocusField(undefined) }} onSave={save} />}
+      {selected && <ItemDetail item={selected} onClose={() => setSelected(null)} onEdit={() => editItem(selected)} onRotate={(field) => editItem(selected, field)} onFavoriteChange={(item) => setSelected(item)} onDelete={() => void deleteItem(selected)} />}
       {showDevices && <DeviceManager onClose={() => setShowDevices(false)} />}
     </div>
   )

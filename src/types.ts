@@ -29,6 +29,8 @@ export interface VaultItem {
   email?: string
   username?: string
   password?: string
+  totpSecret?: string
+  isFavorite?: boolean
   questions?: SecurityQuestion[]
   nik?: string
   familyCard?: string

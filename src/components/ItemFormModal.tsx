@@ -5,6 +5,7 @@ import { PasswordInput } from './PasswordInput'
 
 interface ItemFormModalProps {
   item?: VaultItem
+  focusField?: 'password' | 'pin'
   onClose: () => void
   onSave: (item: VaultItem, files: File[], changeNote: string) => Promise<void>
 }
@@ -74,7 +75,7 @@ function toJpeg(file: File): Promise<File> {
   })
 }
 
-export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
+export function ItemFormModal({ item, focusField, onClose, onSave }: ItemFormModalProps) {
   const [draft, setDraft] = useState<VaultItem>(() => item ?? {
       id: '',
       title: '',
@@ -98,13 +99,13 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
     label: string,
     key: keyof VaultItem,
     type = 'text',
-    options: { placeholder?: string; autoComplete?: string } = {},
+    options: { placeholder?: string; autoComplete?: string; autoFocus?: boolean } = {},
   ): ReactNode {
     const value = draft[key]
     const onChange = (event: ChangeEvent<HTMLInputElement>) => setField(key, event.target.value)
     const input = type === 'password'
-      ? <PasswordInput label={label.toLowerCase()} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} onChange={onChange} />
-      : <input type={type} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} onChange={onChange} />
+      ? <PasswordInput label={label.toLowerCase()} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} autoFocus={options.autoFocus} onChange={onChange} />
+      : <input type={type} required={key === 'title'} value={typeof value === 'string' ? value : ''} placeholder={options.placeholder} autoComplete={options.autoComplete} autoFocus={options.autoFocus} onChange={onChange} />
     return (
       <label className="form-field" key={key}>
         {label}
@@ -158,8 +159,9 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
             <>
               {field('Website URL', 'website', 'url', { placeholder: 'https://example.com' })}
               <div className="form-grid">{field('Email', 'email', 'email', { autoComplete: 'email' })}{field('Username', 'username', 'text', { autoComplete: 'username' })}</div>
-              <label className="form-field">Password<div className="input-with-button"><PasswordInput label="item password" autoComplete="new-password" value={draft.password ?? ''} onChange={(event) => setField('password', event.target.value)} /><button type="button" className="small-button" onClick={() => setField('password', randomPassword())}><KeyRound size={14} /> Generate</button></div></label>
+              <label className="form-field">Password<div className="input-with-button"><PasswordInput label="item password" autoComplete="new-password" autoFocus={focusField === 'password'} value={draft.password ?? ''} onChange={(event) => setField('password', event.target.value)} /><button type="button" className="small-button" onClick={() => setField('password', randomPassword())}><KeyRound size={14} /> Generate</button></div></label>
               {passwordStrength && <div className={`password-strength strength-${passwordStrength}`} aria-live="polite"><span className="password-strength-track"><span /></span><small>{passwordStrength[0].toUpperCase() + passwordStrength.slice(1)}</small></div>}
+              <label className="form-field">2FA Secret Key (TOTP)<PasswordInput label="TOTP secret key" autoComplete="off" value={draft.totpSecret ?? ''} placeholder="Base32 secret" onChange={(event) => setField('totpSecret', event.target.value)} /><small>Stored encrypted with this login. The code appears in item details.</small></label>
               <div className="subsection-title">Security questions <button type="button" className="small-button" onClick={addQuestion}><Plus size={14} /> Add Q&A</button></div>
               {(draft.questions ?? []).map((question, index) => <div className="question-row" key={index}><input aria-label="Security question" placeholder="Question" value={question.question} onChange={(event) => editQuestion(index, 'question', event.target.value)} /><input aria-label="Security answer" placeholder="Answer" value={question.answer} onChange={(event) => editQuestion(index, 'answer', event.target.value)} /><button type="button" className="icon-button danger-icon" aria-label="Remove question" onClick={() => setField('questions', (draft.questions ?? []).filter((_, current) => current !== index))}><Trash2 size={15} /></button></div>)}
             </>
@@ -176,7 +178,7 @@ export function ItemFormModal({ item, onClose, onSave }: ItemFormModalProps) {
           {draft.category === 'finance' && (
             <>
               {field('Bank / card name', 'bankName')}
-              <div className="form-grid">{field('Account / card number', 'accountNumber')}{field('6-digit PIN', 'pin', 'password')}</div>
+              <div className="form-grid">{field('Account / card number', 'accountNumber')}{field('6-digit PIN', 'pin', 'password', { autoFocus: focusField === 'pin' })}</div>
               {field('CVV', 'cvv', 'password')}
             </>
           )}

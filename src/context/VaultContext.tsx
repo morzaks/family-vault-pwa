@@ -465,6 +465,44 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [user, dek, items],
   )
 
+  const setFavorite = useCallback(
+    async (id: string, isFavorite: boolean): Promise<VaultItem> => {
+      if (!user || !dek) throw new Error('Unlock the vault before pinning items.')
+      const currentItem = items.find((item) => item.id === id)
+      if (!currentItem) throw new Error('This vault item is no longer available.')
+      if (Boolean(currentItem.isFavorite) === isFavorite) return currentItem
+
+      setBusy(true)
+      setError(null)
+      try {
+        const historyRef = collection(userItemsRef(user.uid), id, 'history')
+        const previous = await encryptJson(dek, {
+          snapshot: currentItem,
+          changeNote: isFavorite ? 'Pinned item' : 'Unpinned item',
+        })
+        await addDoc(historyRef, {
+          ...previous,
+          createdAt: serverTimestamp(),
+        })
+
+        const updatedItem = { ...currentItem, isFavorite }
+        const ciphertext = await encryptJson(dek, updatedItem)
+        await updateDoc(doc(userItemsRef(user.uid), id), {
+          ...ciphertext,
+          updatedAt: serverTimestamp(),
+        })
+        setItems((current) => current.map((item) => item.id === id ? updatedItem : item))
+        return updatedItem
+      } catch (favoriteError) {
+        setError(favoriteError instanceof Error ? favoriteError.message : 'Unable to update this favorite.')
+        throw favoriteError
+      } finally {
+        setBusy(false)
+      }
+    },
+    [user, dek, items],
+  )
+
   const removeItem = useCallback(
     async (id: string) => {
       if (!user || !dek) throw new Error('Unlock the vault before deleting items.')
@@ -711,6 +749,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       unlockWithBiometric,
       lock,
       saveItem,
+      setFavorite,
       removeItem,
       getHistory,
       downloadAttachment,
@@ -736,6 +775,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       unlockWithBiometric,
       lock,
       saveItem,
+      setFavorite,
       removeItem,
       getHistory,
       downloadAttachment,
